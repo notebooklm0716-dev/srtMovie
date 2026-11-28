@@ -239,7 +239,7 @@
     for (const c of cuesToUse) {
       try { track.addCue(new VTTCue(c.start, Math.max(c.end, c.start + 0.01), c.text)); } catch {}
     }
-    track.mode = domMode ? 'hidden' : 'showing';
+    track.mode = (domMode && !isVideoOnlyFullscreen()) ? 'hidden' : 'showing';
     updateDomCue();
   }
 
@@ -613,10 +613,64 @@
   // 翻訳のON/OFFから表示方式を決め直す。翻訳状態が変わるたびに呼ばれる
   function syncSubMode() {
     domMode = !translateOn;
-    if (subTrack) subTrack.mode = domMode ? 'hidden' : 'showing';
+    if (subTrack) subTrack.mode = (domMode && !isVideoOnlyFullscreen()) ? 'hidden' : 'showing';
     lastDomKey = '__init__';
     updateDomCue();
   }
+
+  // 動画だけが全画面になっている状態かどうか。
+  // 標準コントロール右下の全画面ボタンは動画だけを全画面にするため、
+  // その中ではページ側のDOM字幕が映らない（ダブルタップの全画面は画面全体なので映る）
+  function isVideoOnlyFullscreen() {
+    return document.fullscreenElement === video || !!video.webkitDisplayingFullscreen;
+  }
+
+  // DOM表示のときに動画だけの全画面へ入ったら、字幕ごと映る
+  // 「画面全体の全画面」へ移し替える。移し替えできない環境では、
+  // 動画側の字幕トラックを一時的に出して、字幕なしにはならないようにする
+  let fsRedirecting = false;
+  let videoFsFallback = false;
+  document.addEventListener('fullscreenchange', async () => {
+    if (!domMode) { videoFsFallback = false; return; }
+    const el = document.fullscreenElement;
+    if (el === video) {
+      if (videoFsFallback) { if (subTrack) subTrack.mode = 'showing'; return; }
+      if (fsRedirecting) return;
+      fsRedirecting = true;
+      try {
+        await document.exitFullscreen();
+        await document.documentElement.requestFullscreen();
+        showToast('字幕が出る全画面に切り替えました');
+      } catch {
+        videoFsFallback = true;
+        try { await video.requestFullscreen(); } catch {}
+        if (document.fullscreenElement === video && subTrack) {
+          subTrack.mode = 'showing';
+          showToast('この全画面では字幕は原文表示になります');
+        } else {
+          videoFsFallback = false;
+          showToast('字幕付きの全画面は、画面のダブルタップで切り替えてください');
+        }
+      }
+      fsRedirecting = false;
+    } else {
+      videoFsFallback = false;
+      if (subTrack) subTrack.mode = 'hidden';
+      lastDomKey = '__init__';
+      updateDomCue();
+    }
+  });
+  // iPhone Safari の動画だけの全画面（移し替えはできないので字幕トラックを出す）
+  video.addEventListener('webkitbeginfullscreen', () => {
+    if (domMode && subTrack) subTrack.mode = 'showing';
+  });
+  video.addEventListener('webkitendfullscreen', () => {
+    if (domMode && subTrack) {
+      subTrack.mode = 'hidden';
+      lastDomKey = '__init__';
+      updateDomCue();
+    }
+  });
 
   video.addEventListener('timeupdate', updateDomCue);
   video.addEventListener('seeked', updateDomCue);
