@@ -239,7 +239,7 @@
     for (const c of cuesToUse) {
       try { track.addCue(new VTTCue(c.start, Math.max(c.end, c.start + 0.01), c.text)); } catch {}
     }
-    track.mode = (domMode && !isVideoOnlyFullscreen()) ? 'hidden' : 'showing';
+    track.mode = effectiveDom() ? 'hidden' : 'showing';
     updateDomCue();
   }
 
@@ -587,7 +587,7 @@
   }
 
   function updateDomCue() {
-    if (!domMode) {
+    if (!effectiveDom()) {
       if (cueOverlay.style.display !== 'none') cueOverlay.style.display = 'none';
       lastDomKey = '__init__';
       return;
@@ -613,68 +613,40 @@
   // 翻訳のON/OFFから表示方式を決め直す。翻訳状態が変わるたびに呼ばれる
   function syncSubMode() {
     domMode = !translateOn;
-    if (subTrack) subTrack.mode = (domMode && !isVideoOnlyFullscreen()) ? 'hidden' : 'showing';
+    if (subTrack) subTrack.mode = effectiveDom() ? 'hidden' : 'showing';
     lastDomKey = '__init__';
     updateDomCue();
   }
 
-  // 動画だけが全画面になっている状態かどうか。
-  // 標準コントロール右下の全画面ボタンは動画だけを全画面にするため、
-  // その中ではページ側のDOM字幕が映らない（ダブルタップの全画面は画面全体なので映る）
-  function isVideoOnlyFullscreen() {
-    return document.fullscreenElement === video || !!video.webkitDisplayingFullscreen;
+  // 全画面の種類で字幕の出し方を切り替える。
+  // ・ダブルタップの全画面（画面全体）: DOM字幕のまま。「選択」ボタンは隠す
+  // ・右下ボタンの全画面（動画だけ）: DOMは映らないので、その間だけ標準表示
+  //   （字幕トラック＝原文）へ切り替え、抜けたら元の方式へ戻す。
+  //   全画面そのものには一切干渉しない（v3の移し替え方式は実機で拒否されたため廃止）
+  let fsVideoOnly = false;
+  function effectiveDom() {
+    return domMode && !fsVideoOnly && !video.webkitDisplayingFullscreen;
   }
-
-  // DOM表示のときに動画だけの全画面へ入ったら、字幕ごと映る
-  // 「画面全体の全画面」へ移し替える。移し替えできない環境では、
-  // 動画側の字幕トラックを一時的に出して、字幕なしにはならないようにする
-  let fsRedirecting = false;
-  let videoFsFallback = false;
-  document.addEventListener('fullscreenchange', async () => {
-    if (!domMode) { videoFsFallback = false; return; }
+  function applyFsState() {
+    if (subTrack) subTrack.mode = effectiveDom() ? 'hidden' : 'showing';
+    lastDomKey = '__init__';
+    updateDomCue();
+  }
+  document.addEventListener('fullscreenchange', () => {
     const el = document.fullscreenElement;
-    if (el === video) {
-      if (videoFsFallback) { if (subTrack) subTrack.mode = 'showing'; return; }
-      if (fsRedirecting) return;
-      fsRedirecting = true;
-      try {
-        await document.exitFullscreen();
-        await document.documentElement.requestFullscreen();
-        showToast('字幕が出る全画面に切り替えました');
-      } catch {
-        videoFsFallback = true;
-        try { await video.requestFullscreen(); } catch {}
-        if (document.fullscreenElement === video && subTrack) {
-          subTrack.mode = 'showing';
-          showToast('この全画面では字幕は原文表示になります');
-        } else {
-          videoFsFallback = false;
-          showToast('字幕付きの全画面は、画面のダブルタップで切り替えてください');
-        }
-      }
-      fsRedirecting = false;
-    } else {
-      videoFsFallback = false;
-      if (subTrack) subTrack.mode = 'hidden';
-      lastDomKey = '__init__';
-      updateDomCue();
-    }
+    fsVideoOnly = (el === video);
+    // 画面全体の全画面の間だけ「選択」ボタンを隠す（動画だけの全画面では元々映らない）
+    const hideBtn = (el === document.documentElement);
+    menuBtn.style.display = hideBtn ? 'none' : '';
+    if (hideBtn) menu.classList.remove('open');
+    applyFsState();
   });
-  // iPhone Safari の動画だけの全画面（移し替えはできないので字幕トラックを出す）
-  video.addEventListener('webkitbeginfullscreen', () => {
-    if (domMode && subTrack) subTrack.mode = 'showing';
-  });
-  video.addEventListener('webkitendfullscreen', () => {
-    if (domMode && subTrack) {
-      subTrack.mode = 'hidden';
-      lastDomKey = '__init__';
-      updateDomCue();
-    }
-  });
+  video.addEventListener('webkitbeginfullscreen', applyFsState);
+  video.addEventListener('webkitendfullscreen', applyFsState);
 
   video.addEventListener('timeupdate', updateDomCue);
   video.addEventListener('seeked', updateDomCue);
-  setInterval(() => { if (domMode && !video.paused && !video.ended) updateDomCue(); }, 100);
+  setInterval(() => { if (effectiveDom() && !video.paused && !video.ended) updateDomCue(); }, 100);
 
   const translateToggle = document.getElementById('translateToggle');
   function updateTranslateLabel() {
