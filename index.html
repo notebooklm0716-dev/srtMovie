@@ -107,7 +107,8 @@
     <link rel="apple-touch-icon" href="./apple-touch-icon.png">
     <link rel="icon" type="image/svg+xml" href="./icon.svg">
     <link rel="icon" href="./favicon.ico" sizes="any">
-    <meta name="theme-color" content="#ffffff">
+    <meta name="theme-color" content="#000000">
+    <meta name="application-title" content="">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -152,6 +153,7 @@
   const videoInput = document.getElementById('videoInput');
   const srtInput = document.getElementById('srtInput');
   const menuVideoName = document.getElementById('menuVideoName');
+  const appTitleMeta = document.querySelector('meta[name="application-title"]');
   const menuSrtName = document.getElementById('menuSrtName');
   // タブキャスト（画面ミラーリング）を維持するための設定：
   // 動画だけをテレビへ渡す「リモート再生」を無効化し、
@@ -175,6 +177,8 @@
     menuVideoName.textContent = currentVideoName || '（未選択）';
     menuSrtName.textContent = savedSrtName || '（未選択）';
     document.title = currentVideoName || '動画プレイヤー';
+    // インストール版PWAのタイトルバーはdocument.titleではなくこのメタを見る
+    if (appTitleMeta) appTitleMeta.setAttribute('content', currentVideoName || '');
   }
 
   function loadVideo(file) {
