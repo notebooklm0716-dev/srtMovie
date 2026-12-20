@@ -78,6 +78,31 @@
     white-space: nowrap;
   }
   input[type="file"] { display: none; }
+  /* Window Controls Overlay 用の自前タイトルバー（デスクトップ版PWAで
+     ユーザーがタイトルバーを隠したときだけ表示される。それ以外では出ない） */
+  #wcoTitlebar { display: none; }
+  @media (display-mode: window-controls-overlay) {
+    #wcoTitlebar {
+      display: flex; align-items: center;
+      position: fixed;
+      left: env(titlebar-area-x, 0px);
+      top: env(titlebar-area-y, 0px);
+      width: env(titlebar-area-width, 100%);
+      height: env(titlebar-area-height, 40px);
+      background: #000; color: #fff;
+      font-family: sans-serif; font-size: 13px;
+      padding: 0 12px;
+      app-region: drag;
+      z-index: 30;
+    }
+    #wcoTitleText {
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    /* 自前タイトルバーの分だけ、左上ボタン・メニュー・トーストを下げる */
+    #menuBtn { top: calc(env(titlebar-area-height, 40px) + 10px); }
+    #menu { top: calc(env(titlebar-area-height, 40px) + 52px); }
+    #toast { top: calc(env(titlebar-area-height, 40px) + 14px); }
+  }
   /* 保存済み翻訳の一覧パネル */
   #savedPanel {
     position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%);
@@ -115,6 +140,7 @@
     <meta name="apple-mobile-web-app-title" content="動プレ">
 </head>
 <body>
+<div id="wcoTitlebar"><span id="wcoTitleText">SRT動画再生プレーヤー</span></div>
 <div id="cueOverlay"></div>
 <video id="video" controls playsinline disableremoteplayback></video>
 <button id="menuBtn" type="button" class="notranslate" translate="no" lang="ja">選択</button>
@@ -154,6 +180,7 @@
   const srtInput = document.getElementById('srtInput');
   const menuVideoName = document.getElementById('menuVideoName');
   const appTitleMeta = document.querySelector('meta[name="application-title"]');
+  const wcoTitleText = document.getElementById('wcoTitleText');
   const menuSrtName = document.getElementById('menuSrtName');
   // タブキャスト（画面ミラーリング）を維持するための設定：
   // 動画だけをテレビへ渡す「リモート再生」を無効化し、
@@ -179,6 +206,8 @@
     document.title = currentVideoName || '動画プレイヤー';
     // インストール版PWAのタイトルバーはdocument.titleではなくこのメタを見る
     if (appTitleMeta) appTitleMeta.setAttribute('content', currentVideoName || '');
+    // WCOの自前タイトルバーにも同じファイル名を出す（こちらは確実に追随する）
+    wcoTitleText.textContent = currentVideoName || 'SRT動画再生プレーヤー';
   }
 
   function loadVideo(file) {
