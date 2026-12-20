@@ -91,7 +91,7 @@
       height: env(titlebar-area-height, 40px);
       background: #000; color: #fff;
       font-family: sans-serif; font-size: 13px;
-      padding: 0 12px 0 88px; /* 左の「選択」ボタンの分だけ空ける */
+      padding: 0 12px 0 116px; /* 左のアイコンと「選択」ボタンの分だけ空ける */
       app-region: drag;
       z-index: 30;
     }
@@ -100,7 +100,15 @@
     }
     /* 「選択」ボタンは自前タイトルバーの中に入れる（映像に重ならないように）。
        メニューとトーストはタイトルバーの下に出す */
+    #wcoIcon {
+      position: fixed; left: 10px;
+      top: calc(env(titlebar-area-height, 40px) / 2);
+      transform: translateY(-50%);
+      width: 20px; height: 20px;
+      app-region: drag;
+    }
     #menuBtn {
+      left: 38px;
       top: calc(env(titlebar-area-height, 40px) / 2);
       transform: translateY(-50%);
       app-region: no-drag;
@@ -145,7 +153,7 @@
     <meta name="apple-mobile-web-app-title" content="動プレ">
 </head>
 <body>
-<div id="wcoTitlebar"><span id="wcoTitleText">SRT動画再生プレーヤー</span></div>
+<div id="wcoTitlebar"><img id="wcoIcon" src="./icon-192x192.png" alt=""><span id="wcoTitleText">SRT動画再生プレーヤー</span></div>
 <div id="cueOverlay"></div>
 <video id="video" controls playsinline disableremoteplayback></video>
 <button id="menuBtn" type="button" class="notranslate" translate="no" lang="ja">選択</button>
