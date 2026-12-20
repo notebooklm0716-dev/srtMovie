@@ -58,6 +58,16 @@
     white-space: nowrap;
   }
   #menu button:active { background: rgba(255,255,255,.15); }
+  /* メニュー先頭のファイル名表示（押せない表示行。今何話か確認するため） */
+  #menuFiles {
+    padding: 10px 20px 8px;
+    border-bottom: 1px solid rgba(255,255,255,.18);
+    color: rgba(255,255,255,.85); font-family: sans-serif; font-size: 13px;
+    line-height: 1.5;
+    max-width: min(78vw, 360px);
+    word-break: break-all;
+  }
+  #menuFiles .menuFileLabel { color: rgba(255,255,255,.55); }
   #toast {
     position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
     color: #fff; background: rgba(0,0,0,.7);
@@ -108,6 +118,10 @@
 <video id="video" controls playsinline disableremoteplayback></video>
 <button id="menuBtn" type="button" class="notranslate" translate="no" lang="ja">選択</button>
 <div id="menu" class="notranslate" translate="no" lang="ja">
+  <div id="menuFiles">
+    <div><span class="menuFileLabel">動画：</span><span id="menuVideoName">（未選択）</span></div>
+    <div><span class="menuFileLabel">字幕：</span><span id="menuSrtName">（未選択）</span></div>
+  </div>
   <button id="videoSelect" type="button">動画</button>
   <button id="srtSelect" type="button">字幕</button>
   <button id="translateToggle" type="button">翻訳：OFF</button>
@@ -137,11 +151,14 @@
   const menu = document.getElementById('menu');
   const videoInput = document.getElementById('videoInput');
   const srtInput = document.getElementById('srtInput');
+  const menuVideoName = document.getElementById('menuVideoName');
+  const menuSrtName = document.getElementById('menuSrtName');
   // タブキャスト（画面ミラーリング）を維持するための設定：
   // 動画だけをテレビへ渡す「リモート再生」を無効化し、
   // 字幕や画面がそのままタブの映像として映るようにする
   video.disableRemotePlayback = true;
   let videoUrl = null;
+  let currentVideoName = '';  // 再生中の動画ファイル名（メニューとタイトル表示用）
   let subTrack = null;
   let toastTimer = null;
 
@@ -152,11 +169,21 @@
     if (!sticky) toastTimer = setTimeout(() => toast.style.display = 'none', 2500);
   }
 
+  // 再生中のファイル名をメニュー先頭とタイトルに表示する。
+  // タイトルはブラウザのタブ名になり、デスクトップ版PWAではタイトルバーにも出る
+  function updateFileNameDisplay() {
+    menuVideoName.textContent = currentVideoName || '（未選択）';
+    menuSrtName.textContent = savedSrtName || '（未選択）';
+    document.title = currentVideoName || '動画プレイヤー';
+  }
+
   function loadVideo(file) {
     if (!file) return;
     if (videoUrl) URL.revokeObjectURL(videoUrl);
     videoUrl = URL.createObjectURL(file);
     video.src = videoUrl;
+    currentVideoName = file.name;
+    updateFileNameDisplay();
     // 字幕トラックは動画を変えても保持されるので、読み込み済みの字幕を再適用する
     applyTrack();
     video.play().catch(() => {});
@@ -431,6 +458,7 @@
     translatedCues = null;
     restoredShown = false;
     savedSrtName = file.name;
+    updateFileNameDisplay();
     savedSrtKey = await srtFingerprint(file.name, text);
     applyTrack();
     showToast(savedCues.length ? `字幕 ${savedCues.length} 件を読み込みました` : '字幕を読み取れませんでした');
