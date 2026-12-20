@@ -825,9 +825,28 @@
     menu.classList.toggle('open');
   });
 
-  document.getElementById('videoSelect').addEventListener('click', (e) => {
+  document.getElementById('videoSelect').addEventListener('click', async (e) => {
     e.stopPropagation();
     menu.classList.remove('open');
+    // Android のフォトピッカーは元のファイル名を渡さず「登録番号.mp4」のような
+    // 合成名になるため、Android ではファイルピッカー経由で選ぶ（実験）。
+    // 選択画面はフォルダ表示になり、本物のファイル名が取れる見込み。
+    if (/Android/i.test(navigator.userAgent) && 'showOpenFilePicker' in window) {
+      try {
+        const [handle] = await window.showOpenFilePicker({
+          types: [{
+            description: '動画ファイル',
+            accept: { 'video/*': ['.mp4', '.m4v', '.webm', '.mkv', '.mov', '.avi', '.mpg', '.mpeg', '.3gp'] }
+          }]
+        });
+        loadVideo(await handle.getFile());
+      } catch (err) {
+        if (err && err.name === 'AbortError') return; // キャンセルは何もしない
+        showToast('ファイルピッカーが使えませんでした（' + (err && err.name) + '）。従来の選択画面を開きます');
+        videoInput.click();
+      }
+      return;
+    }
     videoInput.click();
   });
 
